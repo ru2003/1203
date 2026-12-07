@@ -1,0 +1,2247 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Particle Magic — Christmas Tree</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Inter:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #01030a;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    canvas#scene {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+
+    canvas#scene:active {
+      cursor: grabbing;
+    }
+
+    .brand-tag {
+      position: fixed;
+      top: 18px;
+      left: 22px;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: rgba(215, 228, 255, 0.55);
+      pointer-events: none;
+      z-index: 10;
+      text-shadow: 0 0 12px rgba(130, 180, 255, 0.35);
+    }
+
+    .merry-title {
+      position: fixed;
+      left: 50%;
+      bottom: 6.5%;
+      transform: translateX(-50%) translateY(14px);
+      font-family: 'Great Vibes', 'Brush Script MT', 'Segoe Script', cursive;
+      font-size: clamp(2.4rem, 5.2vw, 4.4rem);
+      font-weight: 400;
+      color: #f4f7ff;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 8;
+      text-shadow:
+        0 0 14px rgba(255, 255, 255, 0.72),
+        0 0 34px rgba(150, 205, 255, 0.48),
+        0 4px 18px rgba(0, 0, 0, 0.85);
+      transition: opacity 1.8s ease, transform 1.8s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .merry-title.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .controls {
+      position: fixed;
+      left: 20px;
+      bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      z-index: 20;
+      opacity: 0.35;
+      transition: opacity 0.3s ease;
+    }
+
+    .controls:hover,
+    .controls:focus-within {
+      opacity: 1;
+    }
+
+    .controls.hidden-ui {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .ctrl-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(8, 14, 28, 0.62);
+      backdrop-filter: blur(8px);
+      color: rgba(235, 243, 255, 0.88);
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(28, 44, 78, 0.78);
+      border-color: rgba(160, 210, 255, 0.45);
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.96);
+    }
+
+    .ctrl-input {
+      width: 68px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(8, 14, 28, 0.62);
+      backdrop-filter: blur(8px);
+      color: rgba(235, 243, 255, 0.92);
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      text-align: center;
+      outline: none;
+    }
+
+    .ctrl-input:focus {
+      border-color: rgba(140, 210, 255, 0.55);
+    }
+
+    .hint {
+      position: fixed;
+      top: 18px;
+      right: 22px;
+      font-size: 11px;
+      color: rgba(215, 228, 255, 0.38);
+      pointer-events: none;
+      z-index: 10;
+      letter-spacing: 0.04em;
+      transition: opacity 0.6s ease;
+    }
+  </style>
+</head>
+<body>
+  <div class="brand-tag">PARTICLE MAGIC</div>
+  <div class="hint" id="hintText">Drag to rotate · Click sky for fireworks · Tap for music</div>
+  <div class="merry-title" id="merryTitle">Merry Christmas</div>
+
+  <div class="controls" id="controlsBar">
+    <button class="ctrl-btn" id="replayBtn" title="Replay intro animation">↻ Replay</button>
+    <button class="ctrl-btn" id="showSkyBtn" title="Trigger I LOVE YOU & Heart">✦ I LOVE YOU & Heart</button>
+    <button class="ctrl-btn" id="musicBtn" title="Toggle All I Want for Christmas Is You">♪ Music</button>
+    <button class="ctrl-btn" id="uploadMusicBtn" title="Load local MP3 / audio file">📂 載入音樂</button>
+    <input type="file" id="audioFileInput" accept="audio/*" style="display:none" />
+    <button class="ctrl-btn" id="catBtn" title="Toggle cat">🐱</button>
+  </div>
+
+  <canvas id="scene"></canvas>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('scene');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const merryTitle = document.getElementById('merryTitle');
+      const replayBtn = document.getElementById('replayBtn');
+      const showSkyBtn = document.getElementById('showSkyBtn');
+      const musicBtn = document.getElementById('musicBtn');
+      const uploadMusicBtn = document.getElementById('uploadMusicBtn');
+      const audioFileInput = document.getElementById('audioFileInput');
+      const catBtn = document.getElementById('catBtn');
+      const hintText = document.getElementById('hintText');
+
+      let W = 0;
+      let H = 0;
+      let DPR = 1;
+
+      // Offscreen sprite canvases for fast, crisp additive rendering
+      let glowSprites = {};
+      let snowflakeSprites = [];
+      let auroraCanvas = document.createElement('canvas');
+      let auroraCtx = auroraCanvas.getContext('2d');
+
+      // Scene timing & state
+      let startTime = performance.now();
+      let lastTime = startTime;
+      let elapsed = 0;
+      let showCat = true;
+
+      // Camera state (supports intro tilt + user drag orbit)
+      let userYaw = 0;
+      let targetUserYaw = 0;
+      let userPitch = 0;
+      let targetUserPitch = 0;
+      let isDragging = false;
+      let dragMoved = false;
+      let dragStartX = 0;
+      let dragStartY = 0;
+      let lastPointerX = 0;
+      let lastPointerY = 0;
+
+      // Collections
+      let stars = [];
+      let groundParticles = [];
+      let treeParticles = [];
+      let ribbonSparkles = [];
+      let snowflakes = [];
+      let fireworks = [];
+      let skyParticles = [];
+      let seedTrail = [];
+
+      // Cat state
+      const cat = {
+        blinkTimer: 2.5,
+        isBlinking: false,
+        blinkProgress: 0,
+        lookX: -0.25,
+        lookY: -0.2,
+        targetLookX: -0.25,
+        targetLookY: -0.2,
+        tailPhase: 0
+      };
+
+      // Sky constellation schedule
+      let nextFireworkAt = 4.2;
+      let constellationState = {
+        active: false,
+        phaseStart: 6.2,
+        duration: 11.5,
+        nextCycleAt: 6.2
+      };
+
+      function clamp(v, min, max) {
+        return Math.max(min, Math.min(max, v));
+      }
+
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function easeInOutCubic(t) {
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+
+      function easeOutCubic(t) {
+        return 1 - Math.pow(1 - t, 3);
+      }
+
+      function rand(min, max) {
+        return min + Math.random() * (max - min);
+      }
+
+      // Create soft radial glow sprites once for blazing-fast additive particles
+      function createGlowSprite(colorStr, size = 64) {
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const g = c.getContext('2d');
+        const half = size / 2;
+        const grad = g.createRadialGradient(half, half, 0, half, half, half);
+        grad.addColorStop(0, 'rgba(255,255,255,1)');
+        grad.addColorStop(0.18, colorStr);
+        grad.addColorStop(0.5, colorStr.replace(/[\d.]+\)$/, '0.28)'));
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, size, size);
+        return c;
+      }
+
+      const sparkTailColors = {
+        white: 'rgba(245, 250, 255, 0.9)',
+        ice: 'rgba(155, 215, 255, 0.9)',
+        gold: 'rgba(255, 220, 125, 0.92)',
+        amber: 'rgba(255, 175, 65, 0.92)',
+        orange: 'rgba(255, 130, 50, 0.92)',
+        red: 'rgba(255, 75, 105, 0.94)',
+        pink: 'rgba(255, 120, 210, 0.92)',
+        magenta: 'rgba(255, 60, 190, 0.94)',
+        violet: 'rgba(180, 105, 255, 0.92)',
+        blue: 'rgba(80, 150, 255, 0.94)',
+        cyan: 'rgba(70, 235, 255, 0.94)',
+        green: 'rgba(75, 255, 165, 0.92)',
+        lime: 'rgba(165, 255, 70, 0.92)'
+      };
+
+      function initGlowSprites() {
+        glowSprites = {
+          white: createGlowSprite('rgba(235, 245, 255, 0.92)', 64),
+          ice: createGlowSprite('rgba(155, 215, 255, 0.9)', 64),
+          gold: createGlowSprite('rgba(255, 225, 145, 0.92)', 64),
+          amber: createGlowSprite('rgba(255, 180, 65, 0.94)', 64),
+          orange: createGlowSprite('rgba(255, 135, 50, 0.94)', 64),
+          red: createGlowSprite('rgba(255, 75, 105, 0.94)', 64),
+          green: createGlowSprite('rgba(75, 255, 165, 0.94)', 64),
+          lime: createGlowSprite('rgba(165, 255, 70, 0.94)', 64),
+          pink: createGlowSprite('rgba(255, 125, 215, 0.94)', 64),
+          magenta: createGlowSprite('rgba(255, 60, 190, 0.94)', 64),
+          cyan: createGlowSprite('rgba(70, 235, 255, 0.94)', 64),
+          blue: createGlowSprite('rgba(80, 150, 255, 0.94)', 64),
+          violet: createGlowSprite('rgba(180, 105, 255, 0.94)', 64),
+          pastelPink: createGlowSprite('rgba(255, 190, 224, 0.95)', 64),
+          roseWhite: createGlowSprite('rgba(255, 232, 245, 0.95)', 64),
+          blush: createGlowSprite('rgba(255, 162, 208, 0.94)', 64),
+          pastelBlue: createGlowSprite('rgba(160, 224, 255, 0.95)', 64),
+          skyBlue: createGlowSprite('rgba(120, 202, 255, 0.94)', 64),
+          frostWhite: createGlowSprite('rgba(224, 245, 255, 0.95)', 64)
+        };
+      }
+
+      // Pre-render 5 crisp geometric 6-pointed snowflake designs
+      function initSnowflakeSprites() {
+        snowflakeSprites = [];
+        for (let v = 0; v < 5; v++) {
+          const size = 96;
+          const c = document.createElement('canvas');
+          c.width = size;
+          c.height = size;
+          const g = c.getContext('2d');
+          const cx = size / 2;
+          const cy = size / 2;
+          const R = size * 0.42;
+
+          g.translate(cx, cy);
+          g.strokeStyle = 'rgba(245, 250, 255, 0.95)';
+          g.lineCap = 'round';
+          g.shadowColor = 'rgba(180, 220, 255, 0.85)';
+          g.shadowBlur = 5;
+
+          for (let i = 0; i < 6; i++) {
+            g.save();
+            g.rotate((Math.PI / 3) * i);
+
+            // Main spoke
+            g.lineWidth = v % 2 === 0 ? 2.1 : 1.7;
+            g.beginPath();
+            g.moveTo(0, 0);
+            g.lineTo(0, -R);
+            g.stroke();
+
+            // Outer chevron branches
+            const b1 = R * 0.68;
+            const len1 = R * (0.26 + (v % 3) * 0.04);
+            g.lineWidth = 1.6;
+            g.beginPath();
+            g.moveTo(0, -b1);
+            g.lineTo(-len1 * 0.72, -b1 - len1 * 0.72);
+            g.moveTo(0, -b1);
+            g.lineTo(len1 * 0.72, -b1 - len1 * 0.72);
+            g.stroke();
+
+            // Inner chevron branches
+            const b2 = R * 0.38;
+            const len2 = R * (0.18 + ((v + 1) % 3) * 0.03);
+            g.lineWidth = 1.4;
+            g.beginPath();
+            g.moveTo(0, -b2);
+            g.lineTo(-len2 * 0.75, -b2 - len2 * 0.75);
+            g.moveTo(0, -b2);
+            g.lineTo(len2 * 0.75, -b2 - len2 * 0.75);
+            g.stroke();
+
+            // Optional diamond tip on some variants
+            if (v === 1 || v === 3) {
+              g.lineWidth = 1.2;
+              g.beginPath();
+              g.moveTo(0, -R * 0.95);
+              g.lineTo(-3.2, -R * 0.84);
+              g.lineTo(0, -R * 0.74);
+              g.lineTo(3.2, -R * 0.84);
+              g.closePath();
+              g.stroke();
+            }
+
+            g.restore();
+          }
+
+          // Center hexagon
+          g.lineWidth = 1.4;
+          g.beginPath();
+          const hr = R * 0.16;
+          for (let i = 0; i < 6; i++) {
+            const a = (Math.PI / 3) * i;
+            const px = Math.cos(a) * hr;
+            const py = Math.sin(a) * hr;
+            if (i === 0) g.moveTo(px, py);
+            else g.lineTo(px, py);
+          }
+          g.closePath();
+          g.stroke();
+
+          snowflakeSprites.push(c);
+        }
+      }
+
+      function initStars() {
+        stars = [];
+        for (let i = 0; i < 210; i++) {
+          stars.push({
+            x: Math.random(),
+            y: Math.random() * 0.72,
+            r: rand(0.5, 1.8),
+            alpha: rand(0.2, 0.85),
+            speed: rand(0.8, 2.8),
+            phase: rand(0, Math.PI * 2)
+          });
+        }
+      }
+
+      function initGroundParticles() {
+        groundParticles = [];
+        const ringCount = 13;
+        const innerR = 72;
+        const outerR = 620;
+
+        for (let ring = 0; ring < ringCount; ring++) {
+          const frac = ring / (ringCount - 1);
+          const baseRadius = lerp(innerR, outerR, Math.pow(frac, 1.05));
+          const count = Math.floor(110 + ring * 22);
+
+          for (let i = 0; i < count; i++) {
+            const angle = (i / count) * Math.PI * 2 + rand(-0.04, 0.04);
+            const rJitter = baseRadius + rand(-13, 13);
+            const paletteRoll = Math.random();
+            let sprite = 'white';
+            if (paletteRoll > 0.88) sprite = 'gold';
+            else if (paletteRoll > 0.72) sprite = 'ice';
+
+            groundParticles.push({
+              radius: rJitter,
+              angle,
+              speed: (0.045 - frac * 0.02) * (ring % 2 === 0 ? 1 : 0.85),
+              size: rand(1.1, 2.9) * (1.15 - frac * 0.35),
+              alpha: rand(0.28, 0.92) * (1.0 - frac * 0.25),
+              twinkleSpeed: rand(1.2, 4.0),
+              phase: rand(0, Math.PI * 2),
+              yOffset: rand(-1.5, 1.5),
+              sprite
+            });
+          }
+        }
+
+        // Additional scattered stardust field outside rings
+        for (let i = 0; i < 420; i++) {
+          const r = rand(180, 950);
+          const angle = rand(0, Math.PI * 2);
+          groundParticles.push({
+            radius: r,
+            angle,
+            speed: rand(0.01, 0.025),
+            size: rand(0.9, 2.3),
+            alpha: rand(0.15, 0.65),
+            twinkleSpeed: rand(1.0, 3.2),
+            phase: rand(0, Math.PI * 2),
+            yOffset: rand(-2, 2),
+            sprite: Math.random() > 0.5 ? 'ice' : 'white'
+          });
+        }
+      }
+
+      function initTreeParticles() {
+        treeParticles = [];
+        const total = 2700;
+        const treeHeight = 355;
+        const baseY = 12;
+        const maxRadius = 132;
+
+        for (let i = 0; i < total; i++) {
+          // Bias slightly more density toward lower/mid tiers
+          const hNorm = 1 - Math.pow(Math.random(), 0.72);
+          const y = baseY + hNorm * treeHeight;
+
+          // Layered evergreen tier scalloping
+          const tierWaves = 6.5;
+          const tierEnvelope = 1 + 0.14 * Math.sin(hNorm * Math.PI * 2 * tierWaves);
+          const coneRadius = (1 - hNorm) * maxRadius * tierEnvelope;
+
+          // Shell + interior volume distribution
+          const radialBias = Math.random() < 0.72 ? rand(0.76, 1.04) : rand(0.25, 0.78);
+          const radius = Math.max(2, coneRadius * radialBias);
+          const angle = rand(0, Math.PI * 2);
+
+          // Ornament vs pine shimmer distribution
+          const roll = Math.random();
+          let sprite = 'white';
+          let size = rand(1.3, 3.4);
+          let isStar = false;
+
+          if (roll > 0.945) {
+            sprite = 'red';
+            size = rand(3.0, 5.2);
+          } else if (roll > 0.895) {
+            sprite = 'gold';
+            size = rand(2.8, 5.0);
+          } else if (roll > 0.855) {
+            sprite = 'cyan';
+            size = rand(2.6, 4.5);
+          } else if (roll > 0.825) {
+            sprite = 'green';
+            size = rand(2.5, 4.4);
+          } else if (roll > 0.805) {
+            sprite = 'pink';
+            size = rand(2.6, 4.3);
+          } else if (roll > 0.60) {
+            sprite = 'ice';
+            size = rand(1.5, 3.3);
+          }
+
+          if (Math.random() > 0.982) {
+            isStar = true;
+            size = rand(5.5, 9.5);
+          }
+
+          // Pastel pink theme assignment
+          const pinkRoll = Math.random();
+          let spritePink = 'pastelPink';
+          if (pinkRoll > 0.90) spritePink = 'gold';
+          else if (pinkRoll > 0.74) spritePink = 'roseWhite';
+          else if (pinkRoll > 0.56) spritePink = 'blush';
+          else if (pinkRoll > 0.42) spritePink = 'white';
+
+          // Pastel blue theme assignment
+          const blueRoll = Math.random();
+          let spriteBlue = 'pastelBlue';
+          if (blueRoll > 0.90) spriteBlue = 'cyan';
+          else if (blueRoll > 0.72) spriteBlue = 'frostWhite';
+          else if (blueRoll > 0.52) spriteBlue = 'skyBlue';
+          else if (blueRoll > 0.40) spriteBlue = 'white';
+
+          treeParticles.push({
+            hNorm,
+            y,
+            radius,
+            angle,
+            size,
+            alpha: rand(0.45, 1.0),
+            twinkleSpeed: rand(1.6, 5.2),
+            phase: rand(0, Math.PI * 2),
+            themes: [sprite, spritePink, spriteBlue],
+            isStar,
+            // Spiral wake order: height + angle alignment
+            wakeAt: hNorm * 0.92 + ((angle / (Math.PI * 2)) % 1) * 0.08
+          });
+        }
+
+        // Ribbon trailing sparkle dust
+        ribbonSparkles = [];
+        for (let i = 0; i < 240; i++) {
+          ribbonSparkles.push({
+            t: Math.random(),
+            strand: i % 2,
+            radialJitter: rand(-7, 7),
+            yJitter: rand(-7, 7),
+            size: rand(1.6, 4.2),
+            phase: rand(0, Math.PI * 2),
+            themes: [
+              Math.random() > 0.35 ? 'white' : 'ice',
+              Math.random() > 0.4 ? 'pastelPink' : 'roseWhite',
+              Math.random() > 0.4 ? 'pastelBlue' : 'frostWhite'
+            ]
+          });
+        }
+      }
+
+      function initSnowflakes() {
+        snowflakes = [];
+        const crystalCount = 82;
+        const bokehCount = 110;
+
+        for (let i = 0; i < crystalCount; i++) {
+          const depth = rand(0.25, 1.0);
+          snowflakes.push({
+            kind: 'crystal',
+            variant: i % snowflakeSprites.length,
+            x: rand(0, 1),
+            y: rand(-0.1, 1.05),
+            size: lerp(10, 44, Math.pow(depth, 1.35)),
+            speedY: lerp(0.022, 0.075, depth),
+            driftAmp: rand(0.008, 0.028),
+            driftFreq: rand(0.5, 1.4),
+            phase: rand(0, Math.PI * 2),
+            rot: rand(0, Math.PI * 2),
+            rotSpeed: rand(-0.7, 0.7),
+            alpha: lerp(0.24, 0.86, depth)
+          });
+        }
+
+        for (let i = 0; i < bokehCount; i++) {
+          const depth = rand(0.15, 0.9);
+          snowflakes.push({
+            kind: 'dot',
+            x: rand(0, 1),
+            y: rand(-0.05, 1.05),
+            size: lerp(1.5, 6.5, depth),
+            speedY: lerp(0.018, 0.065, depth),
+            driftAmp: rand(0.006, 0.022),
+            driftFreq: rand(0.6, 1.6),
+            phase: rand(0, Math.PI * 2),
+            alpha: lerp(0.18, 0.72, depth)
+          });
+        }
+      }
+
+      // 3D -> 2D perspective projection with animated intro camera tilt
+      function getCamera(timeSec) {
+        // Camera tilts up smoothly from looking down at the vortex rings (0..3.6s)
+        const tiltT = easeInOutCubic(clamp((timeSec - 0.35) / 3.25, 0, 1));
+        const pitch = lerp(-0.38, 0.18, tiltT) + userPitch;
+        const camY = lerp(250, 65, tiltT);
+        const camZ = lerp(-480, -540, tiltT);
+        const yaw = timeSec * 0.08 + userYaw;
+        const fov = Math.min(W * 1.15, H) * 0.88;
+        return { pitch, camY, camZ, yaw, fov };
+      }
+
+      function project3D(wx, wy, wz, cam) {
+        // Rotate around Y (scene/camera yaw)
+        const cosY = Math.cos(cam.yaw);
+        const sinY = Math.sin(cam.yaw);
+        const rx = wx * cosY - wz * sinY;
+        const rz = wx * sinY + wz * cosY;
+
+        // Translate relative to camera
+        const dx = rx;
+        const dy = wy - cam.camY;
+        const dz = rz - cam.camZ;
+
+        // Pitch around X
+        const cosP = Math.cos(cam.pitch);
+        const sinP = Math.sin(cam.pitch);
+        const py = dy * cosP - dz * sinP;
+        const pz = dy * sinP + dz * cosP;
+
+        if (pz <= 25) return null;
+
+        const scale = cam.fov / pz;
+        return {
+          x: W * 0.5 + dx * scale,
+          y: H * 0.52 - py * scale,
+          scale,
+          depth: pz
+        };
+      }
+
+      function getHorizonY(cam) {
+        // Direction (0, 0, 1) pitched by cam.pitch projects to:
+        const sinP = Math.sin(cam.pitch);
+        const cosP = Math.cos(cam.pitch);
+        if (cosP <= 0.05) return H * 0.2;
+        return H * 0.52 + (sinP / cosP) * cam.fov;
+      }
+
+      // Procedural Aurora Borealis curtains on a low-res offscreen canvas for smooth glow
+      function drawAurora(timeSec, horizonY) {
+        const fade = easeOutCubic(clamp((timeSec - 1.5) / 2.6, 0, 1));
+        if (fade <= 0.005) return;
+
+        const aw = 320;
+        const ah = 160;
+        if (auroraCanvas.width !== aw || auroraCanvas.height !== ah) {
+          auroraCanvas.width = aw;
+          auroraCanvas.height = ah;
+        }
+
+        auroraCtx.clearRect(0, 0, aw, ah);
+        auroraCtx.globalCompositeOperation = 'lighter';
+
+        const bands = [
+          {
+            baseY: 0.34,
+            height: 0.42,
+            speed: 0.28,
+            freq: 0.028,
+            c1: 'rgba(20, 255, 145, 0.44)',
+            c2: 'rgba(135, 70, 255, 0.28)'
+          },
+          {
+            baseY: 0.26,
+            height: 0.38,
+            speed: -0.22,
+            freq: 0.038,
+            c1: 'rgba(35, 220, 255, 0.32)',
+            c2: 'rgba(215, 70, 220, 0.24)'
+          },
+          {
+            baseY: 0.40,
+            height: 0.34,
+            speed: 0.16,
+            freq: 0.021,
+            c1: 'rgba(55, 255, 180, 0.30)',
+            c2: 'rgba(80, 120, 255, 0.18)'
+          }
+        ];
+
+        for (const b of bands) {
+          for (let x = 0; x < aw; x += 2) {
+            const nx = x * b.freq;
+            const wave1 = Math.sin(nx + timeSec * b.speed);
+            const wave2 = Math.cos(nx * 1.9 - timeSec * b.speed * 0.7);
+            const curtainShift = (wave1 * 0.6 + wave2 * 0.4) * 0.11;
+            const rays = 0.5 + 0.5 * Math.sin(nx * 4.2 + timeSec * 1.1);
+            const shimmer = 0.38 + 0.62 * Math.pow(rays, 2.2);
+            const edgeFade = Math.sin((x / aw) * Math.PI);
+
+            const bottom = ah * (b.baseY + curtainShift + 0.20);
+            const top = bottom - ah * b.height * (0.65 + 0.35 * shimmer);
+
+            const grad = auroraCtx.createLinearGradient(0, bottom, 0, top);
+            grad.addColorStop(0, 'rgba(0,0,0,0)');
+            grad.addColorStop(0.16, b.c1);
+            grad.addColorStop(0.60, b.c2);
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+
+            auroraCtx.globalAlpha = shimmer * edgeFade * fade;
+            auroraCtx.fillStyle = grad;
+            auroraCtx.fillRect(x, top, 2.4, bottom - top);
+          }
+        }
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, W, Math.max(H * 0.2, horizonY + 8));
+        ctx.clip();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.filter = 'blur(12px)';
+        const drawHeight = Math.max(H * 0.48, horizonY * 0.96);
+        ctx.drawImage(auroraCanvas, -W * 0.05, -H * 0.04, W * 1.1, drawHeight);
+        ctx.restore();
+      }
+
+      // Snowy mountain silhouettes bathed in Aurora Borealis glow
+      function drawMountains(horizonY, cam, timeSec) {
+        const yBase = Math.max(horizonY, H * 0.06);
+        const shift = (cam.yaw * 70) % W;
+        const auroraFade = easeOutCubic(clamp((timeSec - 1.5) / 2.6, 0, 1));
+
+        const drawRidge = (peaks, topTint, midTint, bottomColor, heightScale, glowStrength) => {
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(0, yBase + 45);
+          for (let i = 0; i < peaks.length; i++) {
+            const px = peaks[i][0] * W;
+            const py = yBase - peaks[i][1] * heightScale;
+            ctx.lineTo(px, py);
+          }
+          ctx.lineTo(W, yBase + 45);
+          ctx.closePath();
+
+          // Base alpine slope gradient catching upper sky aurora light
+          const maxPeakH = heightScale * 0.20;
+          const slopeGrad = ctx.createLinearGradient(0, yBase - maxPeakH, 0, yBase + 40);
+          slopeGrad.addColorStop(0, topTint);
+          slopeGrad.addColorStop(0.45, midTint);
+          slopeGrad.addColorStop(1, bottomColor);
+          ctx.fillStyle = slopeGrad;
+          ctx.fill();
+
+          // Shimmering aurora light curtains washing across the mountain slopes
+          if (auroraFade > 0.01) {
+            ctx.save();
+            ctx.clip();
+            ctx.globalCompositeOperation = 'lighter';
+
+            const sweep1 = (0.20 + 0.10 * Math.sin(timeSec * 0.32)) * W;
+            const sweep2 = (0.78 + 0.09 * Math.cos(timeSec * 0.26)) * W;
+            const sweep3 = (0.50 + 0.16 * Math.sin(timeSec * 0.21 + 1.5)) * W;
+
+            const washes = [
+              { x: sweep1, r: W * 0.28, rgb: '30, 235, 165', a: 0.26 * glowStrength * auroraFade },
+              { x: sweep2, r: W * 0.30, rgb: '120, 95, 255', a: 0.24 * glowStrength * auroraFade },
+              { x: sweep3, r: W * 0.24, rgb: '45, 210, 255', a: 0.20 * glowStrength * auroraFade }
+            ];
+
+            for (const w of washes) {
+              const wg = ctx.createRadialGradient(w.x, yBase - maxPeakH * 0.4, 0, w.x, yBase - maxPeakH * 0.2, w.r);
+              wg.addColorStop(0, `rgba(${w.rgb}, ${w.a.toFixed(3)})`);
+              wg.addColorStop(0.55, `rgba(${w.rgb}, ${(w.a * 0.35).toFixed(3)})`);
+              wg.addColorStop(1, 'rgba(0,0,0,0)');
+              ctx.fillStyle = wg;
+              ctx.fillRect(0, yBase - maxPeakH - 20, W, maxPeakH + 65);
+            }
+            ctx.restore();
+          }
+
+          // Luminous aurora-tinted snow ridge highlight
+          ctx.beginPath();
+          for (let i = 0; i < peaks.length; i++) {
+            const px = peaks[i][0] * W;
+            const py = yBase - peaks[i][1] * heightScale;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+
+          const rimGrad = ctx.createLinearGradient(0, 0, W, 0);
+          const pulse = 0.5 + 0.5 * Math.sin(timeSec * 0.65);
+          rimGrad.addColorStop(0, `rgba(65, 245, 185, ${0.18 + 0.32 * auroraFade})`);
+          rimGrad.addColorStop(0.32, `rgba(95, 225, 255, ${0.20 + 0.28 * auroraFade * pulse})`);
+          rimGrad.addColorStop(0.68, `rgba(165, 125, 255, ${0.20 + 0.30 * auroraFade})`);
+          rimGrad.addColorStop(1, `rgba(75, 250, 190, ${0.18 + 0.32 * auroraFade})`);
+
+          ctx.shadowColor = `rgba(65, 245, 195, ${0.55 * auroraFade * glowStrength})`;
+          ctx.shadowBlur = 10 * glowStrength;
+          ctx.strokeStyle = rimGrad;
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+          ctx.restore();
+        };
+
+        const parallax = Math.sin(shift * 0.002) * 0.015;
+        const farPeaks = [
+          [-0.05, 0.03], [0.04 + parallax, 0.14], [0.11 + parallax, 0.07],
+          [0.18 + parallax, 0.16], [0.27, 0.06], [0.35, 0.02],
+          [0.64, 0.02], [0.73 - parallax, 0.08], [0.81 - parallax, 0.18],
+          [0.89 - parallax, 0.09], [0.96 - parallax, 0.15], [1.05, 0.04]
+        ];
+
+        const nearPeaks = [
+          [-0.05, 0.01], [0.06, 0.09], [0.15, 0.04], [0.22, 0.10],
+          [0.32, 0.015], [0.68, 0.015], [0.78, 0.11], [0.87, 0.05],
+          [0.95, 0.09], [1.05, 0.01]
+        ];
+
+        drawRidge(
+          farPeaks,
+          `rgba(${Math.round(14 + 12 * auroraFade)}, ${Math.round(32 + 46 * auroraFade)}, ${Math.round(58 + 38 * auroraFade)}, 0.92)`,
+          `rgba(10, 24, 46, 0.95)`,
+          `rgba(4, 9, 20, 0.97)`,
+          Math.min(H * 0.55, 420),
+          1.0
+        );
+        drawRidge(
+          nearPeaks,
+          `rgba(${Math.round(8 + 14 * auroraFade)}, ${Math.round(20 + 36 * auroraFade)}, ${Math.round(42 + 32 * auroraFade)}, 0.96)`,
+          `rgba(6, 14, 30, 0.98)`,
+          `rgba(2, 5, 13, 0.99)`,
+          Math.min(H * 0.48, 360),
+          0.75
+        );
+      }
+
+      function drawBackgroundSky(timeSec, horizonY) {
+        const bg = ctx.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, '#010309');
+        bg.addColorStop(clamp(horizonY / H * 0.75, 0.1, 0.6), '#050c1d');
+        bg.addColorStop(clamp(horizonY / H, 0.15, 0.85), '#081226');
+        bg.addColorStop(1, '#010308');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Distant twinkling stars
+        ctx.save();
+        for (const s of stars) {
+          const sy = s.y * Math.max(horizonY, H * 0.25);
+          const tw = 0.45 + 0.55 * Math.sin(timeSec * s.speed + s.phase);
+          ctx.fillStyle = `rgba(225, 238, 255, ${s.alpha * tw})`;
+          ctx.beginPath();
+          ctx.arc(s.x * W, sy, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Draw four-point sparkle flare
+      function drawSparkleStar(x, y, radius, alpha) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.globalAlpha = alpha;
+        const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+        grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+        grad.addColorStop(0.25, 'rgba(210, 235, 255, 0.7)');
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.lineWidth = Math.max(0.8, radius * 0.11);
+        ctx.beginPath();
+        ctx.moveTo(-radius * 1.15, 0);
+        ctx.lineTo(radius * 1.15, 0);
+        ctx.moveTo(0, -radius * 1.15);
+        ctx.lineTo(0, radius * 1.15);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Christmas tree color theme cycle (~5s interval: Classic -> Light Pink -> Light Blue)
+      const treeThemeColors = [
+        {
+          // 0: Classic silver-white & festive accents
+          ribbonOuter0: [180, 225, 255],
+          ribbonOuter1: [255, 235, 195],
+          ribbonCore0: [245, 252, 255],
+          ribbonCore1: [255, 248, 225],
+          haloMid: [255, 240, 195],
+          haloOuter: [140, 200, 255]
+        },
+        {
+          // 1: Light Pink (淺粉色)
+          ribbonOuter0: [255, 185, 225],
+          ribbonOuter1: [255, 220, 238],
+          ribbonCore0: [255, 235, 246],
+          ribbonCore1: [255, 210, 232],
+          haloMid: [255, 205, 232],
+          haloOuter: [255, 155, 210]
+        },
+        {
+          // 2: Light Blue (淺藍色)
+          ribbonOuter0: [140, 215, 255],
+          ribbonOuter1: [195, 238, 255],
+          ribbonCore0: [232, 248, 255],
+          ribbonCore1: [195, 235, 255],
+          haloMid: [195, 235, 255],
+          haloOuter: [115, 195, 255]
+        }
+      ];
+
+      function lerpRgb(cA, cB, t) {
+        return `${Math.round(lerp(cA[0], cB[0], t))}, ${Math.round(lerp(cA[1], cB[1], t))}, ${Math.round(lerp(cA[2], cB[2], t))}`;
+      }
+
+      function getTreeThemeState(timeSec) {
+        const phaseOffset = Math.max(0, timeSec - 3.6);
+        const interval = 5.0;
+        const fadeDuration = 1.5;
+        const totalThemes = treeThemeColors.length;
+        const stepFloat = phaseOffset / interval;
+        const idxA = Math.floor(stepFloat) % totalThemes;
+        const idxB = (idxA + 1) % totalThemes;
+        const localT = phaseOffset - Math.floor(stepFloat) * interval;
+        const holdTime = interval - fadeDuration;
+        const blend = localT > holdTime
+          ? easeInOutCubic(clamp((localT - holdTime) / fadeDuration, 0, 1))
+          : 0;
+        return { idxA, idxB, blend };
+      }
+
+      // Draw glowing 5-pointed star topper
+      function drawTopperStar(x, y, scale, timeSec, reveal, themeState) {
+        if (reveal <= 0.01) return;
+        const pulse = 1 + 0.08 * Math.sin(timeSec * 3.4);
+        const outerR = Math.max(10, 23 * scale * reveal * pulse);
+        const innerR = outerR * 0.42;
+
+        const cA = treeThemeColors[themeState.idxA];
+        const cB = treeThemeColors[themeState.idxB];
+        const haloMidRgb = lerpRgb(cA.haloMid, cB.haloMid, themeState.blend);
+        const haloOuterRgb = lerpRgb(cA.haloOuter, cB.haloOuter, themeState.blend);
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.translate(x, y);
+
+        // Wide halo bloom
+        const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, outerR * 3.8);
+        halo.addColorStop(0, `rgba(255, 255, 255, ${0.95 * reveal})`);
+        halo.addColorStop(0.22, `rgba(${haloMidRgb}, ${0.58 * reveal})`);
+        halo.addColorStop(0.55, `rgba(${haloOuterRgb}, ${0.22 * reveal})`);
+        halo.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(0, 0, outerR * 3.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cross rays
+        ctx.strokeStyle = `rgba(255, 250, 235, ${0.65 * reveal})`;
+        ctx.lineWidth = Math.max(1, outerR * 0.08);
+        ctx.beginPath();
+        ctx.moveTo(-outerR * 2.4, 0);
+        ctx.lineTo(outerR * 2.4, 0);
+        ctx.moveTo(0, -outerR * 2.4);
+        ctx.lineTo(0, outerR * 2.4);
+        ctx.stroke();
+
+        // Crisp 5-point star silhouette
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const r = i % 2 === 0 ? outerR : innerR;
+          const a = -Math.PI / 2 + (Math.PI / 5) * i;
+          const px = Math.cos(a) * r;
+          const py = Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fillStyle = `rgba(255, 252, 240, ${0.96 * reveal})`;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Draw luminous spiral light ribbons wrapping around the Christmas tree
+      function drawSpiralRibbons(cam, timeSec, buildProgress, themeState) {
+        if (buildProgress <= 0.02) return;
+
+        const turns = 5.4;
+        const treeHeight = 355;
+        const baseY = 14;
+        const maxRadius = 144;
+        const steps = 160;
+        const maxStep = Math.floor(steps * buildProgress);
+
+        const cA = treeThemeColors[themeState.idxA];
+        const cB = treeThemeColors[themeState.idxB];
+        const outerRgb0 = lerpRgb(cA.ribbonOuter0, cB.ribbonOuter0, themeState.blend);
+        const outerRgb1 = lerpRgb(cA.ribbonOuter1, cB.ribbonOuter1, themeState.blend);
+        const coreRgb0 = lerpRgb(cA.ribbonCore0, cB.ribbonCore0, themeState.blend);
+        const coreRgb1 = lerpRgb(cA.ribbonCore1, cB.ribbonCore1, themeState.blend);
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        for (let strand = 0; strand < 2; strand++) {
+          const pts = [];
+          const strandOffset = strand * Math.PI;
+          const rotPhase = timeSec * 0.42 + strandOffset;
+
+          for (let i = 0; i <= maxStep; i++) {
+            const t = i / steps;
+            const y = baseY + t * treeHeight;
+            const r = (1 - t * 0.96) * maxRadius + 6;
+            const angle = t * Math.PI * 2 * turns + rotPhase;
+            const wx = Math.cos(angle) * r;
+            const wz = Math.sin(angle) * r;
+            const p = project3D(wx, y, wz, cam);
+            if (p) pts.push(p);
+          }
+
+          if (pts.length > 2) {
+            // Outer atmospheric glow ribbon
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length; i++) {
+              ctx.lineTo(pts[i].x, pts[i].y);
+            }
+            ctx.strokeStyle = strand === 0 ? `rgba(${outerRgb0}, 0.28)` : `rgba(${outerRgb1}, 0.22)`;
+            ctx.lineWidth = 7.5;
+            ctx.stroke();
+
+            // Bright crisp ribbon core
+            ctx.strokeStyle = strand === 0 ? `rgba(${coreRgb0}, 0.76)` : `rgba(${coreRgb1}, 0.58)`;
+            ctx.lineWidth = 1.9;
+            ctx.stroke();
+          }
+        }
+
+        // Stardust particles gliding along the spiral ribbons
+        for (const sp of ribbonSparkles) {
+          const movingT = (sp.t + timeSec * 0.055) % 1;
+          if (movingT > buildProgress) continue;
+          const y = baseY + movingT * treeHeight + sp.yJitter;
+          const r = (1 - movingT * 0.96) * maxRadius + 6 + sp.radialJitter;
+          const angle = movingT * Math.PI * 2 * turns + timeSec * 0.42 + sp.strand * Math.PI;
+          const p = project3D(Math.cos(angle) * r, y, Math.sin(angle) * r, cam);
+          if (!p) continue;
+
+          const tw = 0.4 + 0.6 * Math.sin(timeSec * 4.5 + sp.phase);
+          const sz = sp.size * p.scale * 2.8;
+          const baseAlpha = tw * 0.88;
+          if (themeState.blend <= 0.001) {
+            ctx.globalAlpha = baseAlpha;
+            ctx.drawImage(glowSprites[sp.themes[themeState.idxA]], p.x - sz * 0.5, p.y - sz * 0.5, sz, sz);
+          } else {
+            ctx.globalAlpha = baseAlpha * (1 - themeState.blend);
+            ctx.drawImage(glowSprites[sp.themes[themeState.idxA]], p.x - sz * 0.5, p.y - sz * 0.5, sz, sz);
+            ctx.globalAlpha = baseAlpha * themeState.blend;
+            ctx.drawImage(glowSprites[sp.themes[themeState.idxB]], p.x - sz * 0.5, p.y - sz * 0.5, sz, sz);
+          }
+        }
+
+        ctx.restore();
+      }
+
+      // Leading bright orb during the intro spiral rise (0..3.6s)
+      function drawIntroSeedOrb(cam, timeSec, buildProgress) {
+        if (timeSec > 4.2) return;
+
+        let wx = 0, wy = 6, wz = 0;
+        if (timeSec < 0.9) {
+          // Orbit inward on the ground ring before rising
+          const t = timeSec / 0.9;
+          const r = lerp(210, 145, easeInOutCubic(t));
+          const a = t * Math.PI * 2.4;
+          wx = Math.cos(a) * r;
+          wz = Math.sin(a) * r;
+          wy = 4 + Math.sin(t * Math.PI) * 14;
+        } else {
+          const t = clamp(buildProgress, 0, 1);
+          wy = 14 + t * 355;
+          const r = (1 - t * 0.96) * 144 + 6;
+          const a = t * Math.PI * 2 * 5.4 + timeSec * 0.42;
+          wx = Math.cos(a) * r;
+          wz = Math.sin(a) * r;
+        }
+
+        const p = project3D(wx, wy, wz, cam);
+        if (p) {
+          seedTrail.push({ x: p.x, y: p.y, life: 1 });
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const sz = Math.max(24, 52 * p.scale);
+          ctx.globalAlpha = clamp(1 - Math.max(0, timeSec - 3.6) / 0.6, 0, 1);
+          ctx.drawImage(glowSprites.white, p.x - sz * 0.5, p.y - sz * 0.5, sz, sz);
+          ctx.restore();
+        }
+
+        // Fade trail
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = seedTrail.length - 1; i >= 0; i--) {
+          const st = seedTrail[i];
+          st.life -= 0.045;
+          if (st.life <= 0) {
+            seedTrail.splice(i, 1);
+            continue;
+          }
+          const sz = 16 * st.life;
+          ctx.globalAlpha = st.life * 0.65;
+          ctx.drawImage(glowSprites.ice, st.x - sz * 0.5, st.y - sz * 0.5, sz, sz);
+        }
+        ctx.restore();
+      }
+
+      // Fireworks engine
+      function launchFirework(targetX = null, targetY = null) {
+        const side = Math.random() < 0.5 ? 'left' : 'right';
+        const sx = targetX !== null ? targetX : (side === 'left' ? rand(W * 0.14, W * 0.34) : rand(W * 0.66, W * 0.86));
+        const sy = targetY !== null ? targetY : rand(H * 0.16, H * 0.40);
+        const startX = sx + rand(-40, 40);
+        const startY = H * 0.78;
+
+        const palettes = [
+          ['red', 'orange', 'gold'],
+          ['cyan', 'blue', 'violet'],
+          ['magenta', 'pink', 'cyan'],
+          ['green', 'lime', 'gold'],
+          ['violet', 'magenta', 'amber'],
+          ['red', 'cyan', 'gold', 'magenta', 'lime', 'blue'],
+          ['gold', 'amber', 'orange'],
+          ['blue', 'cyan', 'pink']
+        ];
+        const styles = ['chrysanthemum', 'willow', 'doubleRing', 'rainbowBurst'];
+
+        fireworks.push({
+          phase: 'rocket',
+          x: startX,
+          y: startY,
+          tx: sx,
+          ty: sy,
+          age: 0,
+          duration: rand(0.55, 0.78),
+          palette: palettes[Math.floor(Math.random() * palettes.length)],
+          style: styles[Math.floor(Math.random() * styles.length)],
+          flashLife: 0,
+          trail: [],
+          sparks: []
+        });
+      }
+
+      function explodeFirework(fw) {
+        fw.phase = 'burst';
+        fw.flashLife = 1.0;
+
+        const viewScale = clamp(Math.min(W, H) / 720, 0.72, 1.45);
+        const count = fw.style === 'willow' ? 140 : 175;
+        const baseSpeed = (fw.style === 'willow' ? rand(205, 275) : rand(245, 345)) * viewScale;
+
+        for (let i = 0; i < count; i++) {
+          let angle, speed, sprite;
+
+          if (fw.style === 'doubleRing') {
+            const isOuter = i < count * 0.62;
+            const ringCount = isOuter ? Math.floor(count * 0.62) : (count - Math.floor(count * 0.62));
+            const idx = isOuter ? i : (i - Math.floor(count * 0.62));
+            angle = (idx / ringCount) * Math.PI * 2 + rand(-0.04, 0.04);
+            speed = baseSpeed * (isOuter ? rand(0.92, 1.04) : rand(0.48, 0.58));
+            sprite = isOuter ? fw.palette[0] : fw.palette[fw.palette.length > 1 ? 1 : 0];
+          } else if (fw.style === 'rainbowBurst') {
+            angle = rand(0, Math.PI * 2);
+            speed = baseSpeed * Math.pow(Math.random(), 0.42);
+            const rainbow = ['red', 'orange', 'gold', 'lime', 'cyan', 'blue', 'violet', 'magenta'];
+            sprite = rainbow[Math.floor(((angle / (Math.PI * 2)) * rainbow.length + rainbow.length) % rainbow.length)];
+          } else {
+            angle = rand(0, Math.PI * 2);
+            speed = baseSpeed * Math.pow(Math.random(), 0.42);
+            sprite = fw.palette[i % fw.palette.length];
+          }
+
+          fw.sparks.push({
+            x: fw.tx,
+            y: fw.ty,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            gravity: fw.style === 'willow' ? 112 * viewScale : 82 * viewScale,
+            drag: fw.style === 'willow' ? 0.964 : 0.958,
+            life: 1,
+            decay: fw.style === 'willow' ? rand(0.32, 0.48) : rand(0.40, 0.64),
+            size: (fw.style === 'willow' ? rand(2.8, 4.8) : rand(3.2, 5.8)) * Math.sqrt(viewScale),
+            sprite,
+            twinkle: rand(0, Math.PI * 2)
+          });
+        }
+      }
+
+      function updateAndDrawFireworks(dt, timeSec) {
+        if (timeSec >= nextFireworkAt) {
+          launchFirework();
+          nextFireworkAt = timeSec + rand(1.35, 2.35);
+        }
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+
+        for (let i = fireworks.length - 1; i >= 0; i--) {
+          const fw = fireworks[i];
+          if (fw.phase === 'rocket') {
+            fw.age += dt;
+            const t = clamp(fw.age / fw.duration, 0, 1);
+            const eased = easeOutCubic(t);
+            const nx = lerp(fw.x, fw.tx, eased);
+            const ny = lerp(fw.y, fw.ty, eased);
+            fw.trail.push({ x: nx, y: ny, life: 1 });
+
+            // Draw rocket head using primary burst color
+            const rocketSprite = fw.palette[0] || 'gold';
+            ctx.globalAlpha = 0.95;
+            ctx.drawImage(glowSprites[rocketSprite], nx - 11, ny - 11, 22, 22);
+
+            // Draw rocket trail
+            for (let j = fw.trail.length - 1; j >= 0; j--) {
+              const tr = fw.trail[j];
+              tr.life -= dt * 3.5;
+              if (tr.life <= 0) {
+                fw.trail.splice(j, 1);
+                continue;
+              }
+              ctx.globalAlpha = tr.life * 0.55;
+              ctx.drawImage(glowSprites[rocketSprite], tr.x - 5, tr.y - 5, 10, 10);
+            }
+
+            if (t >= 1) {
+              explodeFirework(fw);
+            }
+          } else {
+            // Brief burst core flash
+            if (fw.flashLife > 0) {
+              fw.flashLife -= dt * 4.2;
+              if (fw.flashLife > 0) {
+                const flashSz = 110 * fw.flashLife;
+                ctx.globalAlpha = fw.flashLife * 0.65;
+                ctx.drawImage(
+                  glowSprites[fw.palette[0] || 'white'],
+                  fw.tx - flashSz * 0.5,
+                  fw.ty - flashSz * 0.5,
+                  flashSz,
+                  flashSz
+                );
+              }
+            }
+
+            let alive = 0;
+            for (const sp of fw.sparks) {
+              if (sp.life <= 0) continue;
+              alive++;
+              sp.vx *= Math.pow(sp.drag, dt * 60);
+              sp.vy *= Math.pow(sp.drag, dt * 60);
+              sp.vy += sp.gravity * dt;
+              sp.x += sp.vx * dt;
+              sp.y += sp.vy * dt;
+              sp.life -= sp.decay * dt;
+
+              if (sp.life <= 0) continue;
+
+              const flick = sp.life < 0.38 ? (0.5 + 0.5 * Math.sin(timeSec * 22 + sp.twinkle)) : 1;
+              const alpha = clamp(sp.life * flick, 0, 1);
+
+              // Velocity-aligned colored streak tail
+              const tailScale = fw.style === 'willow' ? 0.075 : 0.052;
+              const tx = sp.x - sp.vx * tailScale;
+              const ty = sp.y - sp.vy * tailScale;
+              ctx.globalAlpha = alpha * 0.68;
+              ctx.strokeStyle = sparkTailColors[sp.sprite] || 'rgba(255, 245, 225, 0.85)';
+              ctx.lineWidth = Math.max(1.1, sp.size * 0.38);
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(tx, ty);
+              ctx.lineTo(sp.x, sp.y);
+              ctx.stroke();
+
+              // Glowing head
+              const sz = sp.size * 3.8 * (0.42 + 0.58 * sp.life);
+              ctx.globalAlpha = alpha;
+              ctx.drawImage(glowSprites[sp.sprite], sp.x - sz * 0.5, sp.y - sz * 0.5, sz, sz);
+            }
+            if (alive === 0) {
+              fireworks.splice(i, 1);
+            }
+          }
+        }
+
+        ctx.restore();
+      }
+
+      // Build dotted constellation particles for "I LOVE YOU" (left sky) & Heart (right sky)
+      function spawnSkyConstellations() {
+        skyParticles = [];
+
+        // 1. "I LOVE YOU" stardust points on the left side of the tree
+        const lc = document.createElement('canvas');
+        lc.width = 580;
+        lc.height = 120;
+        const lg = lc.getContext('2d');
+        lg.fillStyle = '#fff';
+        lg.font = 'bold 68px Inter, Arial, sans-serif';
+        lg.textAlign = 'center';
+        lg.textBaseline = 'middle';
+        lg.fillText('I LOVE YOU', lc.width / 2, lc.height / 2);
+
+        const loveImg = lg.getImageData(0, 0, lc.width, lc.height).data;
+        const loveStep = 4;
+        const loveCenterX = W * 0.21;
+        const loveCenterY = H * 0.31;
+        const loveScale = clamp(W / 1180, 0.65, 1.24);
+
+        for (let y = 0; y < lc.height; y += loveStep) {
+          for (let x = 0; x < lc.width; x += loveStep) {
+            const alpha = loveImg[(y * lc.width + x) * 4 + 3];
+            if (alpha > 125) {
+              const tx = loveCenterX + (x - lc.width / 2) * loveScale;
+              const ty = loveCenterY + (y - lc.height / 2) * loveScale;
+              const r = Math.random();
+              skyParticles.push({
+                sx: tx + rand(-38, 38),
+                sy: ty + rand(22, 65),
+                tx,
+                ty,
+                x: tx,
+                y: ty,
+                vx: rand(-18, 18),
+                vy: rand(-22, 10),
+                size: rand(2.3, 3.6),
+                phase: rand(0, Math.PI * 2),
+                sprite: r > 0.72 ? 'gold' : (r > 0.36 ? 'pink' : 'white'),
+                group: 'love'
+              });
+            }
+          }
+        }
+
+        // 2. Large double-ring + sparkling Heart on the right side of the tree
+        const heartCenterX = W * 0.78;
+        const heartCenterY = H * 0.29;
+        const heartScale = clamp(Math.min(W, H) / 142, 3.4, 6.4);
+
+        const addHeartRing = (count, scaleFactor, sizeMin, sizeMax, palette) => {
+          for (let i = 0; i < count; i++) {
+            const t = (i / count) * Math.PI * 2;
+            const hx = 16 * Math.pow(Math.sin(t), 3) * scaleFactor;
+            const hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * scaleFactor;
+            const tx = heartCenterX + hx * heartScale;
+            const ty = heartCenterY + hy * heartScale;
+            skyParticles.push({
+              sx: heartCenterX + rand(-45, 45),
+              sy: heartCenterY + rand(25, 80),
+              tx,
+              ty,
+              x: tx,
+              y: ty,
+              vx: rand(-24, 24),
+              vy: rand(-28, 14),
+              size: rand(sizeMin, sizeMax),
+              phase: rand(0, Math.PI * 2),
+              sprite: palette[i % palette.length],
+              group: 'heart',
+              hx,
+              hy,
+              heartCenterX,
+              heartCenterY,
+              heartScale
+            });
+          }
+        };
+
+        // Outer prominent heart contour
+        addHeartRing(140, 1.0, 3.8, 6.0, ['pink', 'magenta', 'white']);
+        // Inner glowing contour
+        addHeartRing(96, 0.84, 3.0, 4.8, ['white', 'pink', 'gold']);
+
+        // Scattered interior heart sparkles
+        for (let i = 0; i < 48; i++) {
+          const t = rand(0, Math.PI * 2);
+          const sf = rand(0.18, 0.72);
+          const hx = 16 * Math.pow(Math.sin(t), 3) * sf;
+          const hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * sf;
+          const tx = heartCenterX + hx * heartScale;
+          const ty = heartCenterY + hy * heartScale;
+          skyParticles.push({
+            sx: heartCenterX + rand(-35, 35),
+            sy: heartCenterY + rand(20, 70),
+            tx,
+            ty,
+            x: tx,
+            y: ty,
+            vx: rand(-20, 20),
+            vy: rand(-24, 12),
+            size: rand(2.5, 4.2),
+            phase: rand(0, Math.PI * 2),
+            sprite: i % 2 === 0 ? 'pink' : 'gold',
+            group: 'heart',
+            hx,
+            hy,
+            heartCenterX,
+            heartCenterY,
+            heartScale
+          });
+        }
+      }
+
+      function updateAndDrawSkyConstellations(dt, timeSec) {
+        if (!constellationState.active && timeSec >= constellationState.nextCycleAt) {
+          constellationState.active = true;
+          constellationState.phaseStart = timeSec;
+          spawnSkyConstellations();
+        }
+
+        if (!constellationState.active) return;
+
+        const age = timeSec - constellationState.phaseStart;
+        const total = constellationState.duration;
+
+        if (age > total) {
+          constellationState.active = false;
+          constellationState.nextCycleAt = timeSec + 5.5;
+          skyParticles = [];
+          return;
+        }
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+
+        const gatherEnd = 1.6;
+        const holdEnd = total - 2.0;
+
+        // Global phase alpha for soft luminous backing text
+        let phaseAlpha = 1;
+        if (age < gatherEnd) {
+          phaseAlpha = easeOutCubic(age / gatherEnd);
+        } else if (age >= holdEnd) {
+          phaseAlpha = 1 - easeInOutCubic(clamp((age - holdEnd) / (total - holdEnd), 0, 1));
+        }
+
+        // Subtle crisp glow backing for "I LOVE YOU" on the left sky
+        if (phaseAlpha > 0.05) {
+          ctx.save();
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+
+          const loveScale = clamp(W / 1180, 0.65, 1.24);
+          ctx.font = `bold ${Math.round(68 * loveScale)}px Inter, Arial, sans-serif`;
+          ctx.shadowColor = 'rgba(255, 145, 210, 0.85)';
+          ctx.shadowBlur = 18;
+          ctx.fillStyle = `rgba(255, 225, 242, ${0.32 * phaseAlpha})`;
+          ctx.fillText('I LOVE YOU', W * 0.21, H * 0.31);
+          ctx.restore();
+        }
+
+        for (const p of skyParticles) {
+          let alpha = 1;
+          let px = p.tx;
+          let py = p.ty;
+
+          if (p.group === 'heart') {
+            const beat = 1 + 0.055 * Math.sin(timeSec * 3.8);
+            px = p.heartCenterX + p.hx * p.heartScale * beat;
+            py = p.heartCenterY + p.hy * p.heartScale * beat;
+          }
+
+          if (age < gatherEnd) {
+            const t = easeOutCubic(age / gatherEnd);
+            p.x = lerp(p.sx, px, t);
+            p.y = lerp(p.sy, py, t);
+            alpha = t;
+          } else if (age < holdEnd) {
+            p.x = px + Math.sin(timeSec * 2 + p.phase) * 0.85;
+            p.y = py + Math.cos(timeSec * 1.7 + p.phase) * 0.85;
+            alpha = 1;
+          } else {
+            const dtDisperse = (age - holdEnd) / (total - holdEnd);
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            alpha = 1 - easeInOutCubic(clamp(dtDisperse, 0, 1));
+          }
+
+          const tw = p.group === 'love'
+            ? (0.68 + 0.32 * Math.sin(timeSec * 4.5 + p.phase))
+            : (0.72 + 0.28 * Math.sin(timeSec * 5.0 + p.phase));
+          const sz = p.size * (p.group === 'love' ? 2.7 : 3.5);
+          ctx.globalAlpha = alpha * tw;
+          ctx.drawImage(glowSprites[p.sprite], p.x - sz * 0.5, p.y - sz * 0.5, sz, sz);
+        }
+
+        ctx.restore();
+      }
+
+      function updateAndDrawSnowflakes(dt, timeSec) {
+        ctx.save();
+        for (const sf of snowflakes) {
+          sf.y += sf.speedY * dt;
+          if (sf.y > 1.08) {
+            sf.y = -0.08;
+            sf.x = Math.random();
+          }
+
+          const sway = Math.sin(timeSec * sf.driftFreq + sf.phase) * sf.driftAmp;
+          const px = (sf.x + sway) * W;
+          const py = sf.y * H;
+
+          if (sf.kind === 'crystal') {
+            sf.rot += sf.rotSpeed * dt;
+            ctx.save();
+            ctx.translate(px, py);
+            ctx.rotate(sf.rot);
+            ctx.globalAlpha = sf.alpha;
+            const sp = snowflakeSprites[sf.variant];
+            ctx.drawImage(sp, -sf.size * 0.5, -sf.size * 0.5, sf.size, sf.size);
+            ctx.restore();
+          } else {
+            ctx.globalAlpha = sf.alpha;
+            const sz = sf.size * 2.5;
+            ctx.drawImage(glowSprites.white, px - sz * 0.5, py - sz * 0.5, sz, sz);
+          }
+        }
+        ctx.restore();
+      }
+
+      // Cute little black cat silhouette watching from the bottom-right corner
+      function drawCornerCat(dt, timeSec) {
+        if (!showCat) return;
+
+        cat.tailPhase += dt * 2.2;
+        cat.blinkTimer -= dt;
+        if (cat.blinkTimer <= 0 && !cat.isBlinking) {
+          cat.isBlinking = true;
+          cat.blinkProgress = 0;
+        }
+        if (cat.isBlinking) {
+          cat.blinkProgress += dt * 4.8;
+          if (cat.blinkProgress >= 1) {
+            cat.isBlinking = false;
+            cat.blinkTimer = rand(2.4, 5.8);
+          }
+        }
+
+        // Occasionally glance between the tree and sky fireworks
+        if (Math.random() < dt * 0.35) {
+          cat.targetLookX = rand(-0.35, 0.15);
+          cat.targetLookY = rand(-0.32, 0.08);
+        }
+        cat.lookX = lerp(cat.lookX, cat.targetLookX, dt * 3);
+        cat.lookY = lerp(cat.lookY, cat.targetLookY, dt * 3);
+
+        const cx = W - 64;
+        const cy = H - 10;
+        const s = clamp(Math.min(W, H) / 920, 0.72, 1.05);
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(s, s);
+
+        // Curled swaying tail
+        const tailWag = Math.sin(cat.tailPhase) * 6;
+        ctx.strokeStyle = '#07090f';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(16, -6);
+        ctx.quadraticCurveTo(36, -12 + tailWag * 0.5, 34, -26 + tailWag);
+        ctx.stroke();
+
+        // Body silhouette
+        ctx.fillStyle = '#07090f';
+        ctx.beginPath();
+        ctx.ellipse(2, -11, 20, 15, 0, Math.PI, Math.PI * 2);
+        ctx.fill();
+
+        // Head
+        ctx.beginPath();
+        ctx.arc(0, -28, 16.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Left & right pointed ears
+        ctx.beginPath();
+        ctx.moveTo(-14, -36);
+        ctx.lineTo(-17, -51);
+        ctx.lineTo(-4, -41);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(14, -36);
+        ctx.lineTo(17, -51);
+        ctx.lineTo(4, -41);
+        ctx.closePath();
+        ctx.fill();
+
+        // Subtle dark-blue rim light on top of head/ears
+        ctx.strokeStyle = 'rgba(130, 175, 255, 0.22)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-16, -49);
+        ctx.lineTo(-4, -41);
+        ctx.quadraticCurveTo(0, -44, 4, -41);
+        ctx.lineTo(16, -49);
+        ctx.stroke();
+
+        // Eyes
+        const eyeScaleY = cat.isBlinking ? Math.abs(Math.cos(cat.blinkProgress * Math.PI)) : 1;
+        const eyeY = -28;
+        for (const ex of [-6.5, 6.5]) {
+          ctx.save();
+          ctx.translate(ex, eyeY);
+          ctx.scale(1, Math.max(0.08, eyeScaleY));
+
+          // Golden iris glow
+          ctx.shadowColor = 'rgba(255, 195, 70, 0.65)';
+          ctx.shadowBlur = 7;
+          ctx.fillStyle = '#f7be4b';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 4.6, 5.1, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          // Pupil
+          ctx.fillStyle = '#09090d';
+          ctx.beginPath();
+          ctx.ellipse(cat.lookX * 2.2, cat.lookY * 2.2, 2.0, 3.6, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Tiny specular catchlight
+          if (eyeScaleY > 0.45) {
+            ctx.fillStyle = 'rgba(255,255,255,0.9)';
+            ctx.beginPath();
+            ctx.arc(cat.lookX * 1.2 - 1.1, cat.lookY * 1.2 - 1.3, 1.0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      function render(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        elapsed = (now - startTime) / 1000;
+
+        // Smooth camera drag damping
+        userYaw = lerp(userYaw, targetUserYaw, dt * 6);
+        userPitch = lerp(userPitch, targetUserPitch, dt * 6);
+
+        const cam = getCamera(elapsed);
+        const horizonY = getHorizonY(cam);
+
+        // Tree build progress (0 -> 1 from 0.85s to 3.55s)
+        const buildProgress = clamp((elapsed - 0.85) / 2.7, 0, 1);
+        const topperReveal = easeOutCubic(clamp((elapsed - 3.25) / 0.75, 0, 1));
+
+        // Show "Merry Christmas" typography after tree forms
+        if (elapsed > 3.6) {
+          merryTitle.classList.add('visible');
+        } else {
+          merryTitle.classList.remove('visible');
+        }
+
+        if (elapsed > 6) {
+          hintText.style.opacity = '0';
+        }
+
+        // 1. Night sky & distant stars
+        drawBackgroundSky(elapsed, horizonY);
+
+        // 2. Aurora Borealis
+        drawAurora(elapsed, horizonY);
+
+        // 3. Horizon mountains with aurora reflection
+        drawMountains(horizonY, cam, elapsed);
+
+        // Compute current Christmas tree color theme (~5s cycle)
+        const themeState = getTreeThemeState(elapsed);
+
+        // 4. Concentric ground particle rings
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (const gp of groundParticles) {
+          const a = gp.angle + elapsed * gp.speed;
+          const wx = Math.cos(a) * gp.radius;
+          const wz = Math.sin(a) * gp.radius;
+          const p = project3D(wx, gp.yOffset, wz, cam);
+          if (!p) continue;
+
+          const tw = 0.45 + 0.55 * Math.sin(elapsed * gp.twinkleSpeed + gp.phase);
+          // Subtle radial shimmer wave when tree wakes
+          const pulseWave = elapsed < 4.5
+            ? 1 + 0.7 * Math.exp(-Math.pow((gp.radius - elapsed * 145) / 45, 2))
+            : 1;
+
+          const sz = Math.max(2.2, gp.size * p.scale * 3.1 * pulseWave);
+          ctx.globalAlpha = clamp(gp.alpha * tw * pulseWave, 0, 1);
+          ctx.drawImage(glowSprites[gp.sprite], p.x - sz * 0.5, p.y - sz * 0.5, sz, sz);
+        }
+        ctx.restore();
+
+        // 5. Tree particles (projected + smooth theme cross-fade)
+        if (buildProgress > 0.005) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+
+          for (const tp of treeParticles) {
+            if (tp.wakeAt > buildProgress) continue;
+
+            // Gentle pop-in bloom when the spiral passes each particle
+            const wakeAge = clamp((buildProgress - tp.wakeAt) * 8, 0, 1);
+            const popScale = wakeAge < 1 ? lerp(1.75, 1, easeOutCubic(wakeAge)) : 1;
+
+            const wx = Math.cos(tp.angle) * tp.radius;
+            const wz = Math.sin(tp.angle) * tp.radius;
+            const p = project3D(wx, tp.y, wz, cam);
+            if (!p) continue;
+
+            const tw = 0.45 + 0.55 * Math.sin(elapsed * tp.twinkleSpeed + tp.phase);
+            const alpha = tp.alpha * tw * wakeAge;
+
+            if (tp.isStar) {
+              drawSparkleStar(p.x, p.y, Math.max(3, tp.size * p.scale * popScale), alpha);
+            } else {
+              const sz = Math.max(2.8, tp.size * p.scale * 3.2 * popScale);
+              if (themeState.blend <= 0.001) {
+                ctx.globalAlpha = alpha;
+                ctx.drawImage(glowSprites[tp.themes[themeState.idxA]], p.x - sz * 0.5, p.y - sz * 0.5, sz, sz);
+              } else {
+                ctx.globalAlpha = alpha * (1 - themeState.blend);
+                ctx.drawImage(glowSprites[tp.themes[themeState.idxA]], p.x - sz * 0.5, p.y - sz * 0.5, sz, sz);
+                ctx.globalAlpha = alpha * themeState.blend;
+                ctx.drawImage(glowSprites[tp.themes[themeState.idxB]], p.x - sz * 0.5, p.y - sz * 0.5, sz, sz);
+              }
+            }
+          }
+          ctx.restore();
+        }
+
+        // 6. Luminous spiral ribbons & intro orb
+        drawSpiralRibbons(cam, elapsed, buildProgress, themeState);
+        drawIntroSeedOrb(cam, elapsed, buildProgress);
+
+        // 7. Topper star
+        const topProj = project3D(0, 374, 0, cam);
+        if (topProj) {
+          drawTopperStar(topProj.x, topProj.y, topProj.scale, elapsed, topperReveal, themeState);
+        }
+
+        // 8. Fireworks & sky constellations (I LOVE YOU + Heart)
+        updateAndDrawFireworks(dt, elapsed);
+        updateAndDrawSkyConstellations(dt, elapsed);
+
+        // 9. Foreground & background crystalline snowflakes
+        updateAndDrawSnowflakes(dt, elapsed);
+
+        // 10. Cute blinking black cat in bottom-right
+        drawCornerCat(dt, elapsed);
+
+        requestAnimationFrame(render);
+      }
+
+      function resize() {
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = Math.floor(W * DPR);
+        canvas.height = Math.floor(H * DPR);
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      }
+
+      function replayIntro() {
+        startTime = performance.now();
+        elapsed = 0;
+        userYaw = 0;
+        targetUserYaw = 0;
+        userPitch = 0;
+        targetUserPitch = 0;
+        fireworks = [];
+        skyParticles = [];
+        seedTrail = [];
+        nextFireworkAt = 4.2;
+        constellationState.active = false;
+        constellationState.nextCycleAt = 6.2;
+        merryTitle.classList.remove('visible');
+      }
+
+      // ============================================================
+      // Web Audio Synthesizer: "All I Want for Christmas Is You" Chorus
+      // ============================================================
+      const NOTE_FREQ = {
+        G2: 98.00, A2: 110.00, B2: 123.47, C3: 130.81, D3: 146.83, Eb3: 155.56, E3: 164.81,
+        Fs3: 185.00, G3: 196.00, Gs3: 207.65, A3: 220.00, Bb3: 233.08, B3: 246.94,
+        C4: 261.63, D4: 293.66, Ds4: 311.13, Eb4: 311.13, E4: 329.63, Fs4: 369.99, G4: 392.00, Gs4: 415.30, A4: 440.00, Bb4: 466.16, B4: 493.88,
+        C5: 523.25, D5: 587.33, Ds5: 622.25, Eb5: 622.25, E5: 659.25, Fs5: 739.99, G5: 783.99
+      };
+
+      // Exact Chorus melody of "All I Want for Christmas Is You" in G major (150 BPM, 40 beats loop)
+      const CHORUS_MELODY = [
+        // "I just want you for my own" (G/D -> B7)
+        [0.5, 'G4', 0.45], [1.0, 'A4', 0.45], [1.5, 'Fs4', 0.45], [2.0, 'G4', 0.9],
+        [3.0, 'E4', 0.45], [3.5, 'Fs4', 0.45], [4.0, 'Ds4', 2.4],
+        // "More than you could ever know" (Em -> Cm6/Eb)
+        [8.0, 'B4', 0.45], [8.5, 'A4', 0.45], [9.0, 'A4', 0.45], [9.5, 'G4', 0.45],
+        [10.0, 'E4', 0.45], [10.5, 'G4', 0.45], [11.0, 'E4', 0.45], [11.5, 'Fs4', 0.45], [12.0, 'Ds4', 2.4],
+        // "Make my wish come true, baby" (G/D -> E7)
+        [16.0, 'D4', 0.45], [16.5, 'E4', 0.45], [17.0, 'G4', 0.9], [18.0, 'D5', 0.9],
+        [19.0, 'C5', 0.9], [20.0, 'D5', 0.45], [20.5, 'C5', 0.9], [21.5, 'B4', 1.4],
+        [23.0, 'G4', 0.45], [23.5, 'A4', 0.45],
+        // "All I want for Christmas is you" (Am7 -> D7 -> G)
+        [24.0, 'B4', 0.45], [24.5, 'B4', 0.45], [25.0, 'A4', 0.45], [25.5, 'G4', 0.45],
+        [26.0, 'E4', 0.45], [26.5, 'D4', 0.45], [27.0, 'A4', 0.9],
+        [28.0, 'B4', 0.45], [28.5, 'A4', 0.45], [29.0, 'G4', 2.8],
+        // Festive bell turnaround (G -> Em -> C -> D7)
+        [32.0, 'B4', 0.45], [32.5, 'D5', 0.45], [33.0, 'G5', 1.4],
+        [34.5, 'Fs5', 0.45], [35.0, 'E5', 0.45], [35.5, 'D5', 0.9],
+        [36.5, 'E5', 0.45], [37.0, 'D5', 0.45], [37.5, 'C5', 0.45], [38.0, 'B4', 0.45], [38.5, 'A4', 1.4]
+      ];
+
+      // Accompaniment chords & bass per bar (G/D - B7 - Em - Cm6/Eb - G/D - E7 - Am7 - D7 - G)
+      const CHORUS_CHORDS = [
+        { beat: 0, dur: 4, bass: 'D3', notes: ['G3', 'B3', 'D4'] },
+        { beat: 4, dur: 4, bass: 'B2', notes: ['A3', 'B3', 'Ds4', 'Fs4'] },
+        { beat: 8, dur: 4, bass: 'E3', notes: ['G3', 'B3', 'E4'] },
+        { beat: 12, dur: 4, bass: 'Eb3', notes: ['G3', 'A3', 'C4', 'Eb4'] },
+        { beat: 16, dur: 4, bass: 'D3', notes: ['G3', 'B3', 'D4'] },
+        { beat: 20, dur: 4, bass: 'E3', notes: ['Gs3', 'B3', 'D4', 'E4'] },
+        { beat: 24, dur: 3, bass: 'A2', notes: ['G3', 'C4', 'E4'] },
+        { beat: 27, dur: 2, bass: 'D3', notes: ['Fs3', 'A3', 'C4', 'D4'] },
+        { beat: 29, dur: 3, bass: 'G2', notes: ['G3', 'B3', 'D4'] },
+        { beat: 32, dur: 2, bass: 'G2', notes: ['G3', 'B3', 'D4'] },
+        { beat: 34, dur: 2, bass: 'E3', notes: ['G3', 'B3', 'E4'] },
+        { beat: 36, dur: 2, bass: 'C3', notes: ['G3', 'C4', 'E4'] },
+        { beat: 38, dur: 2, bass: 'D3', notes: ['Fs3', 'A3', 'C4'] }
+      ];
+
+      // Optional user-loaded MP3/audio element
+      const customAudio = new Audio();
+      customAudio.loop = true;
+      let usingCustomAudio = false;
+      let customAudioUrl = null;
+
+      const music = {
+        ctx: null,
+        masterGain: null,
+        reverbNode: null,
+        noiseBuffer: null,
+        enabled: true,
+        started: false,
+        bpm: 150,
+        loopBeats: 40,
+        nextBeatTime: 0,
+        currentBeat: 0,
+        timerId: null
+      };
+
+      function updateMusicButtonUI() {
+        if (usingCustomAudio) {
+          if (!music.enabled || customAudio.paused) {
+            musicBtn.textContent = '🔇 Music Off';
+            musicBtn.style.opacity = '0.6';
+          } else {
+            musicBtn.textContent = '♪ Custom MP3';
+            musicBtn.style.opacity = '1';
+          }
+          return;
+        }
+        if (!music.enabled) {
+          musicBtn.textContent = '🔇 Music Off';
+          musicBtn.style.opacity = '0.6';
+        } else if (music.started && music.ctx && music.ctx.state === 'running') {
+          musicBtn.textContent = '♪ Music On';
+          musicBtn.style.opacity = '1';
+        } else {
+          musicBtn.textContent = '♪ Click to Play';
+          musicBtn.style.opacity = '0.95';
+        }
+      }
+
+      function initAudioGraph() {
+        if (music.ctx) return;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+
+        const ac = new AudioCtx();
+        const master = ac.createGain();
+        master.gain.value = 0.55;
+
+        const comp = ac.createDynamicsCompressor();
+        comp.threshold.value = -16;
+        comp.ratio.value = 4;
+        master.connect(comp);
+        comp.connect(ac.destination);
+
+        // Smooth stereo reverb impulse
+        const irLen = Math.floor(ac.sampleRate * 1.9);
+        const irBuf = ac.createBuffer(2, irLen, ac.sampleRate);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = irBuf.getChannelData(ch);
+          for (let i = 0; i < irLen; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / irLen, 2.4);
+          }
+        }
+        const reverb = ac.createConvolver();
+        reverb.buffer = irBuf;
+        const reverbGain = ac.createGain();
+        reverbGain.gain.value = 0.34;
+        reverb.connect(reverbGain);
+        reverbGain.connect(master);
+
+        // White noise buffer for sleigh bells
+        const nBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.2), ac.sampleRate);
+        const nData = nBuf.getChannelData(0);
+        for (let i = 0; i < nData.length; i++) {
+          nData[i] = Math.random() * 2 - 1;
+        }
+
+        music.ctx = ac;
+        music.masterGain = master;
+        music.reverbNode = reverb;
+        music.noiseBuffer = nBuf;
+      }
+
+      function playMelodyNote(freq, time, durSec) {
+        const ac = music.ctx;
+        const env = ac.createGain();
+        env.gain.setValueAtTime(0.0001, time);
+        env.gain.linearRampToValueAtTime(0.18, time + 0.015);
+        env.gain.exponentialRampToValueAtTime(0.085, time + Math.min(0.22, durSec * 0.5));
+        env.gain.exponentialRampToValueAtTime(0.0001, time + durSec + 0.14);
+
+        const osc1 = ac.createOscillator();
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(freq, time);
+
+        const osc2 = ac.createOscillator();
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(freq, time);
+        const osc2Gain = ac.createGain();
+        osc2Gain.gain.value = 0.32;
+
+        // Celesta bell harmonic chime
+        const oscBell = ac.createOscillator();
+        oscBell.type = 'sine';
+        oscBell.frequency.setValueAtTime(freq * 2, time);
+        const bellGain = ac.createGain();
+        bellGain.gain.setValueAtTime(0.12, time);
+        bellGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.18);
+
+        osc1.connect(env);
+        osc2.connect(osc2Gain);
+        osc2Gain.connect(env);
+        oscBell.connect(bellGain);
+        bellGain.connect(env);
+
+        env.connect(music.masterGain);
+        env.connect(music.reverbNode);
+
+        osc1.start(time);
+        osc2.start(time);
+        oscBell.start(time);
+        const stopAt = time + durSec + 0.18;
+        osc1.stop(stopAt);
+        osc2.stop(stopAt);
+        oscBell.stop(stopAt);
+      }
+
+      function playChord(chord, time, durSec) {
+        const ac = music.ctx;
+
+        // Warm bass
+        if (chord.bass && NOTE_FREQ[chord.bass]) {
+          const bOsc = ac.createOscillator();
+          bOsc.type = 'triangle';
+          bOsc.frequency.setValueAtTime(NOTE_FREQ[chord.bass], time);
+          const bFilter = ac.createBiquadFilter();
+          bFilter.type = 'lowpass';
+          bFilter.frequency.value = 420;
+          const bGain = ac.createGain();
+          bGain.gain.setValueAtTime(0.0001, time);
+          bGain.gain.linearRampToValueAtTime(0.16, time + 0.03);
+          bGain.gain.exponentialRampToValueAtTime(0.0001, time + durSec);
+          bOsc.connect(bFilter);
+          bFilter.connect(bGain);
+          bGain.connect(music.masterGain);
+          bOsc.start(time);
+          bOsc.stop(time + durSec + 0.05);
+        }
+
+        // Warm festive pad/piano triad
+        for (const n of chord.notes) {
+          const f = NOTE_FREQ[n];
+          if (!f) continue;
+          const osc = ac.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, time);
+          const g = ac.createGain();
+          g.gain.setValueAtTime(0.0001, time);
+          g.gain.linearRampToValueAtTime(0.055, time + 0.035);
+          g.gain.exponentialRampToValueAtTime(0.0001, time + durSec * 0.95);
+          osc.connect(g);
+          g.connect(music.masterGain);
+          g.connect(music.reverbNode);
+          osc.start(time);
+          osc.stop(time + durSec + 0.05);
+        }
+      }
+
+      function playSleighBell(time, accent = false) {
+        const ac = music.ctx;
+        const src = ac.createBufferSource();
+        src.buffer = music.noiseBuffer;
+
+        const bp = ac.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = accent ? 8200 : 6800;
+        bp.Q.value = 3.2;
+
+        const g = ac.createGain();
+        const peak = accent ? 0.055 : 0.032;
+        g.gain.setValueAtTime(0.0001, time);
+        g.gain.linearRampToValueAtTime(peak, time + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, time + 0.09);
+
+        src.connect(bp);
+        bp.connect(g);
+        g.connect(music.masterGain);
+        g.connect(music.reverbNode);
+        src.start(time);
+        src.stop(time + 0.11);
+      }
+
+      function scheduleBeatStep(beatIndex, time) {
+        const beatDur = 60 / music.bpm;
+        const b = beatIndex % music.loopBeats;
+
+        // Schedule melody notes falling inside [b, b + 0.5)
+        for (const [mBeat, noteName, durBeats] of CHORUS_MELODY) {
+          if (mBeat >= b - 0.001 && mBeat < b + 0.499) {
+            const offset = (mBeat - b) * beatDur;
+            playMelodyNote(NOTE_FREQ[noteName], time + offset, durBeats * beatDur);
+          }
+        }
+
+        // Schedule chords on integer beats
+        for (const ch of CHORUS_CHORDS) {
+          if (Math.abs(ch.beat - b) < 0.001) {
+            playChord(ch, time, ch.dur * beatDur);
+          }
+        }
+
+        // Sleigh bells on every half-beat
+        const isDownbeat = Math.abs(b - Math.round(b)) < 0.01;
+        playSleighBell(time, isDownbeat);
+      }
+
+      function musicScheduler() {
+        if (!music.enabled || !music.ctx || music.ctx.state !== 'running') return;
+        const stepBeats = 0.5;
+        const stepSec = (60 / music.bpm) * stepBeats;
+        while (music.nextBeatTime < music.ctx.currentTime + 0.25) {
+          scheduleBeatStep(music.currentBeat, music.nextBeatTime);
+          music.nextBeatTime += stepSec;
+          music.currentBeat = (music.currentBeat + stepBeats) % music.loopBeats;
+        }
+      }
+
+      function startMusicIfReady() {
+        if (!music.enabled) return;
+        if (usingCustomAudio) {
+          customAudio.play().then(updateMusicButtonUI).catch(() => {});
+          return;
+        }
+        initAudioGraph();
+        if (!music.ctx) return;
+
+        if (music.ctx.state === 'suspended') {
+          music.ctx.resume().then(() => {
+            if (!music.started && music.enabled) {
+              music.started = true;
+              music.currentBeat = 0;
+              music.nextBeatTime = music.ctx.currentTime + 0.08;
+              if (!music.timerId) {
+                music.timerId = setInterval(musicScheduler, 70);
+              }
+            }
+            updateMusicButtonUI();
+          }).catch(() => {});
+        } else if (music.ctx.state === 'running') {
+          if (!music.started) {
+            music.started = true;
+            music.currentBeat = 0;
+            music.nextBeatTime = music.ctx.currentTime + 0.08;
+            if (!music.timerId) {
+              music.timerId = setInterval(musicScheduler, 70);
+            }
+          }
+          updateMusicButtonUI();
+        }
+      }
+
+      function toggleMusic() {
+        if (usingCustomAudio) {
+          music.enabled = !music.enabled;
+          if (music.enabled) {
+            customAudio.play().then(updateMusicButtonUI).catch(() => {});
+          } else {
+            customAudio.pause();
+            updateMusicButtonUI();
+          }
+          return;
+        }
+        // If browser blocked autoplay and user clicks Music button, start playing immediately
+        if (!music.started || (music.ctx && music.ctx.state === 'suspended')) {
+          music.enabled = true;
+          startMusicIfReady();
+          updateMusicButtonUI();
+          return;
+        }
+        music.enabled = !music.enabled;
+        if (music.enabled) {
+          if (music.masterGain && music.ctx) {
+            music.masterGain.gain.setTargetAtTime(0.55, music.ctx.currentTime, 0.08);
+          }
+          startMusicIfReady();
+        } else if (music.masterGain && music.ctx) {
+          music.masterGain.gain.setTargetAtTime(0.0001, music.ctx.currentTime, 0.08);
+        }
+        updateMusicButtonUI();
+      }
+
+      // Pointer interactions: drag to orbit, click sky to launch firework, unlock audio on first gesture
+      window.addEventListener('pointerdown', (e) => {
+        if (e.target === musicBtn) return;
+        if (music.enabled && (!music.started || (music.ctx && music.ctx.state === 'suspended'))) {
+          startMusicIfReady();
+        }
+      }, { passive: true });
+
+      window.addEventListener('keydown', () => {
+        if (music.enabled && (!music.started || (music.ctx && music.ctx.state === 'suspended'))) {
+          startMusicIfReady();
+        }
+      }, { passive: true });
+
+      canvas.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        dragMoved = false;
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+        lastPointerX = e.clientX;
+        lastPointerY = e.clientY;
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - lastPointerX;
+        const dy = e.clientY - lastPointerY;
+        if (Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) > 6) {
+          dragMoved = true;
+        }
+        targetUserYaw += dx * 0.0055;
+        targetUserPitch = clamp(targetUserPitch - dy * 0.0028, -0.35, 0.22);
+        lastPointerX = e.clientX;
+        lastPointerY = e.clientY;
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (isDragging && !dragMoved) {
+          // Click in upper 70% launches firework toward cursor
+          if (e.clientY < H * 0.72) {
+            launchFirework(e.clientX, e.clientY);
+          }
+        }
+        isDragging = false;
+      });
+
+      replayBtn.addEventListener('click', replayIntro);
+
+      showSkyBtn.addEventListener('click', () => {
+        constellationState.active = true;
+        constellationState.phaseStart = elapsed;
+        spawnSkyConstellations();
+      });
+
+      musicBtn.addEventListener('click', toggleMusic);
+
+      uploadMusicBtn.addEventListener('click', () => {
+        audioFileInput.click();
+      });
+
+      audioFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (customAudioUrl) URL.revokeObjectURL(customAudioUrl);
+        customAudioUrl = URL.createObjectURL(file);
+        customAudio.src = customAudioUrl;
+        usingCustomAudio = true;
+        music.enabled = true;
+        if (music.masterGain && music.ctx) {
+          music.masterGain.gain.setTargetAtTime(0.0001, music.ctx.currentTime, 0.05);
+        }
+        customAudio.play().then(updateMusicButtonUI).catch(() => {});
+      });
+
+      catBtn.addEventListener('click', () => {
+        showCat = !showCat;
+        catBtn.style.opacity = showCat ? '1' : '0.45';
+      });
+
+      window.addEventListener('resize', resize);
+
+      // Initialize everything
+      resize();
+      initGlowSprites();
+      initSnowflakeSprites();
+      initStars();
+      initGroundParticles();
+      initTreeParticles();
+      initSnowflakes();
+      updateMusicButtonUI();
+      startMusicIfReady();
+
+      requestAnimationFrame(render);
+    })();
+  </script>
+</body>
+</html>
